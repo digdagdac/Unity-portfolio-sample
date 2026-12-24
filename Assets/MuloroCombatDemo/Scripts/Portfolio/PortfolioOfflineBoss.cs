@@ -309,6 +309,11 @@ namespace Muloro.Portfolio
 
         private BossBehaviorStatus ExecutePhaseTransition()
         {
+            if (_isActing)
+            {
+                CancelCurrentAction();
+            }
+
             _activePhase = GetCurrentPhase();
             PlayAnimation(HitStateName, force: true);
             return BossBehaviorStatus.Success;
