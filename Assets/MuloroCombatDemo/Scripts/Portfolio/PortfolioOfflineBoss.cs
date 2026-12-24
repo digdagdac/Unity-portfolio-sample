@@ -152,7 +152,10 @@ namespace Muloro.Portfolio
             }
 
             _health = Mathf.Max(0f, _health - damage);
-            _staggerDamage += damage;
+            if (!IsGroggy())
+            {
+                _staggerDamage += damage;
+            }
             Flash(Color.red, 0.1f);
 
             if (IsDead)
@@ -202,6 +205,11 @@ namespace Muloro.Portfolio
             _activePhase = GetCurrentPhase();
             _behaviorTree = BuildBehaviorTree();
             PlayAnimation(IdleStateName, force: true);
+        }
+
+        private void OnDisable()
+        {
+            CancelCurrentAction();
         }
 
         private void Update()
@@ -391,6 +399,11 @@ namespace Muloro.Portfolio
 
         private BossBehaviorStatus ExecuteIdle()
         {
+            if (_isActing)
+            {
+                CancelCurrentAction();
+            }
+
             PlayAnimation(IdleStateName);
             return BossBehaviorStatus.Success;
         }
@@ -696,6 +709,15 @@ namespace Muloro.Portfolio
             if (!force && (currentState.shortNameHash == shortStateHash || currentState.fullPathHash == fullPathHash))
             {
                 return;
+            }
+
+            if (!force && _animator.IsInTransition(0))
+            {
+                AnimatorStateInfo nextState = _animator.GetNextAnimatorStateInfo(0);
+                if (nextState.shortNameHash == shortStateHash || nextState.fullPathHash == fullPathHash)
+                {
+                    return;
+                }
             }
 
             int stateHash = _animator.HasState(0, fullPathHash) ? fullPathHash : shortStateHash;
