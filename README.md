@@ -52,7 +52,7 @@ flowchart TD
     D -->|No| G{"그로기?"}
     G -->|Yes| GROGGY["Groggy 유지"]
     G -->|No| P{"페이즈 변경?"}
-    P -->|Yes| TRANSITION["Phase 전환"]
+    P -->|Yes| TRANSITION["공격을 멈추고 1초 동안 전환 동작"]
     P -->|No| T{"유효한 타깃?"}
     T -->|No| IDLE["Idle"]
     T -->|Yes| A{"진행 중 액션?"}
@@ -78,14 +78,17 @@ Selector는 위에서 아래 순서로 평가하고, 처음 `Failure`가 아닌 
 | Phase 2 | 기본 / 콤보 | 40 / 60 |
 | Phase 3 | 기본 / 스매시콤보 / 펀치-스타핑거 / 펀치대시콤보 | 10 / 40 / 30 / 20 |
 
-### 거리 조건과 예외 처리
+### 거리 조건과 타이밍
 
-| 상수 | 값 | 의미 |
+| 이름 | 값 | 의미 |
 |---|---|---|
 | `ForwardDashDistanceThreshold` | 5.0 | 이 거리 이상이면 전방 대시 |
 | `BackDashDistanceThreshold` | 1.0 | 이 거리 이내면 후방 대시 |
 | `ForcedBackDashHealthPercent` | 0.3 | 체력 30% 이하에서 후방 대시 강제 |
 | `StarFingerFollowUpDamageDelay` | 0.15 | 후속 애니메이션 데미지 타이밍 |
+| `PunchDashStopDistance` | 1.2 | 대시 콤보의 첫 펀치가 타깃 앞에서 멈추는 거리 |
+| `_attackCooldown` | 1.15초 | 공격이 끝난 때부터 세어, 긴 콤보 뒤에도 반격할 틈을 남김 |
+| `_phaseTransitionDuration` | 1초 | 새 행동과 그로기 누적을 막고 전환 동작을 보여 주는 시간 |
 
 ### 실행
 

@@ -33,6 +33,7 @@ namespace Muloro.Portfolio
         private const float ForcedBackDashHealthPercent = 0.3f;
         private const float RandomDashChance = 0.7f;
         private const float StarFingerFollowUpDamageDelay = 0.15f;
+        private const float PunchDashStopDistance = 1.2f;
 
         private static readonly string[] Phase1BasicAttacks =
         {
@@ -105,6 +106,8 @@ namespace Muloro.Portfolio
         private float _groggyDamageThreshold = 90f;
         [SerializeField]
         private float _groggyDuration = 2f;
+        [SerializeField]
+        private float _phaseTransitionDuration = 1f;
 
         private BossBehaviorTree _behaviorTree;
         private Color _baseColor = Color.white;
@@ -116,6 +119,7 @@ namespace Muloro.Portfolio
         private float _flashUntil;
         private float _staggerDamage;
         private float _groggyUntil;
+        private float _phaseTransitionUntil;
         private int _activePhase;
         private bool _isActing;
         private bool _isRecoveringFromGroggy;
@@ -143,7 +147,7 @@ namespace Muloro.Portfolio
             }
 
             _health = Mathf.Max(0f, _health - damage);
-            if (!IsGroggy())
+            if (!IsGroggy() && !IsChangingPhase())
             {
                 _staggerDamage += damage;
             }
@@ -166,7 +170,7 @@ namespace Muloro.Portfolio
                 return;
             }
 
-            if (!_isActing && !IsGroggy())
+            if (!_isActing && !IsGroggy() && !IsChangingPhase())
             {
                 PlayAnimation(HitStateName, force: true);
             }
@@ -239,7 +243,10 @@ namespace Muloro.Portfolio
                     new ActionNode(ExecuteGroggy)),
                 new SequenceNode(
                     new ConditionNode(ShouldChangePhase),
-                    new ActionNode(ExecutePhaseTransition)));
+                    new ActionNode(ExecutePhaseTransition)),
+                new SequenceNode(
+                    new ConditionNode(IsChangingPhase),
+                    new ActionNode(() => BossBehaviorStatus.Running)));
 
             IBossBehaviorNode combatSelector = new SelectorNode(
                 new ActionNode(TickActiveAction),
@@ -325,6 +332,11 @@ namespace Muloro.Portfolio
             return !IsDead && GetCurrentPhase() != _activePhase;
         }
 
+        private bool IsChangingPhase()
+        {
+            return !IsDead && Time.time < _phaseTransitionUntil;
+        }
+
         private BossBehaviorStatus ExecutePhaseTransition()
         {
             if (_isActing)
@@ -333,8 +345,10 @@ namespace Muloro.Portfolio
             }
 
             _activePhase = GetCurrentPhase();
+            _phaseTransitionUntil = Time.time + _phaseTransitionDuration;
+            ClearLocomotionTriggers();
             PlayAnimation(HitStateName, force: true);
-            return BossBehaviorStatus.Success;
+            return BossBehaviorStatus.Running;
         }
 
         private bool IsPhase1()
@@ -496,7 +510,6 @@ namespace Muloro.Portfolio
                 return BossBehaviorStatus.Running;
             }
 
-            _nextAttackTime = Time.time + _attackCooldown;
             StartAction(AttackPatternRoutine(animationNames));
             return BossBehaviorStatus.Running;
         }
@@ -601,14 +614,25 @@ namespace Muloro.Portfolio
             ClearLocomotionTriggers();
             PlayAnimation(animationName, force: true);
 
+            yield return MoveRoutine(direction * _dashDistance, _dashDuration);
+        }
+
+        private IEnumerator PunchDashMoveRoutine(float duration)
+        {
+            Vector3 toTarget = GetToTarget();
+            float distance = Mathf.Clamp(toTarget.magnitude - PunchDashStopDistance, 0f, _dashDistance);
+            yield return MoveRoutine(toTarget.normalized * distance, duration);
+        }
+
+        private IEnumerator MoveRoutine(Vector3 displacement, float duration)
+        {
             Vector3 start = transform.position;
-            Vector3 end = start + direction * _dashDistance;
+            Vector3 end = start + displacement;
             float elapsed = 0f;
-            while (elapsed < _dashDuration)
+            while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
-                float ratio = _dashDuration <= 0f ? 1f : Mathf.Clamp01(elapsed / _dashDuration);
-                transform.position = Vector3.Lerp(start, end, ratio);
+                transform.position = Vector3.Lerp(start, end, elapsed / duration);
                 yield return null;
             }
         }
@@ -629,7 +653,15 @@ namespace Muloro.Portfolio
                 float damageDelay = appliesDamage ? GetAttackDamageDelay(animationName) : 0f;
                 if (appliesDamage)
                 {
-                    yield return new WaitForSeconds(damageDelay);
+                    if (animationName == PunchDashStateName)
+                    {
+                        yield return PunchDashMoveRoutine(damageDelay);
+                    }
+                    else
+                    {
+                        yield return new WaitForSeconds(damageDelay);
+                    }
+
                     TryApplyAttackDamage();
                 }
 
@@ -641,6 +673,9 @@ namespace Muloro.Portfolio
                     yield return new WaitForSeconds(remainingDuration);
                 }
             }
+
+            // Counted from the end of the pattern so long combos still leave an opening.
+            _nextAttackTime = Time.time + _attackCooldown;
         }
 
         private static bool ShouldApplyAttackDamage(string animationName)
