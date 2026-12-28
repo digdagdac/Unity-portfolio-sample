@@ -74,18 +74,6 @@ namespace Muloro.Portfolio
         [SerializeField]
         private Animator _animator;
         [SerializeField]
-        private string[] _attackAnimationNames =
-        {
-            "punch1",
-            "punch2",
-            "punch3",
-            "punch4",
-            "smash1",
-            "smash2",
-            "smash3",
-            "starfinger"
-        };
-        [SerializeField]
         private float _attackDamageDelay = 0.35f;
         [SerializeField]
         private float _attackAnimationDuration = 0.95f;
@@ -130,6 +118,9 @@ namespace Muloro.Portfolio
         private float _groggyUntil;
         private int _activePhase;
         private bool _isActing;
+        private bool _isRecoveringFromGroggy;
+        private bool _hasWalkTrigger;
+        private bool _hasIdleTrigger;
 
         public bool IsDead => _health <= 0f;
 
@@ -169,6 +160,7 @@ namespace Muloro.Portfolio
             {
                 _staggerDamage = 0f;
                 _groggyUntil = Time.time + _groggyDuration;
+                _isRecoveringFromGroggy = true;
                 CancelCurrentAction();
                 PlayAnimation(GroggyStateName, force: true);
                 return;
@@ -197,11 +189,13 @@ namespace Muloro.Portfolio
                 _baseColor = _spriteRenderer.color;
             }
 
-            if (_attackAnimationNames == null || _attackAnimationNames.Length == 0)
+            if (_player == null && _target != null)
             {
-                _attackAnimationNames = Phase1BasicAttacks;
+                _player = _target.GetComponent<PortfolioOfflinePlayer>();
             }
 
+            _hasWalkTrigger = HasAnimatorTrigger(WalkTriggerName);
+            _hasIdleTrigger = HasAnimatorTrigger(IdleTriggerName);
             _activePhase = GetCurrentPhase();
             _behaviorTree = BuildBehaviorTree();
             PlayAnimation(IdleStateName, force: true);
@@ -215,7 +209,23 @@ namespace Muloro.Portfolio
         private void Update()
         {
             RestoreFlashColor();
+            RecoverFromGroggy();
             _behaviorTree?.Tick();
+        }
+
+        private void RecoverFromGroggy()
+        {
+            if (!_isRecoveringFromGroggy || IsGroggy())
+            {
+                return;
+            }
+
+            // groggy_loop has no exit transition, so locomotion triggers alone cannot leave it.
+            _isRecoveringFromGroggy = false;
+            if (!IsDead)
+            {
+                PlayAnimation(IdleStateName, force: true);
+            }
         }
 
         private BossBehaviorTree BuildBehaviorTree()
@@ -742,7 +752,7 @@ namespace Muloro.Portfolio
 
         private bool TrySetAnimatorTrigger(string triggerName, string stateName)
         {
-            if (_animator == null || _animator.runtimeAnimatorController == null || !HasAnimatorTrigger(triggerName))
+            if (_animator == null || _animator.runtimeAnimatorController == null || !IsLocomotionTriggerAvailable(triggerName))
             {
                 return false;
             }
@@ -764,7 +774,7 @@ namespace Muloro.Portfolio
             }
 
             string otherTriggerName = triggerName == WalkTriggerName ? IdleTriggerName : WalkTriggerName;
-            if (HasAnimatorTrigger(otherTriggerName))
+            if (IsLocomotionTriggerAvailable(otherTriggerName))
             {
                 _animator.ResetTrigger(otherTriggerName);
             }
@@ -780,20 +790,25 @@ namespace Muloro.Portfolio
                 return;
             }
 
-            if (HasAnimatorTrigger(WalkTriggerName))
+            if (_hasWalkTrigger)
             {
                 _animator.ResetTrigger(WalkTriggerName);
             }
 
-            if (HasAnimatorTrigger(IdleTriggerName))
+            if (_hasIdleTrigger)
             {
                 _animator.ResetTrigger(IdleTriggerName);
             }
         }
 
+        private bool IsLocomotionTriggerAvailable(string triggerName)
+        {
+            return triggerName == WalkTriggerName ? _hasWalkTrigger : _hasIdleTrigger;
+        }
+
         private bool HasAnimatorTrigger(string triggerName)
         {
-            if (_animator == null)
+            if (_animator == null || _animator.runtimeAnimatorController == null)
             {
                 return false;
             }
