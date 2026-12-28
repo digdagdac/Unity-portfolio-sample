@@ -122,6 +122,8 @@ namespace Muloro.Portfolio
         private float _phaseTransitionUntil;
         private int _activePhase;
         private bool _isActing;
+        private bool _isAttacking;
+        private bool _isDashing;
         private bool _isRecoveringFromGroggy;
         private bool _hasWalkTrigger;
         private bool _hasIdleTrigger;
@@ -417,7 +419,12 @@ namespace Muloro.Portfolio
                 return BossBehaviorStatus.Failure;
             }
 
-            FaceTarget(GetToTarget());
+            // A dash keeps its direction, so turning midway would slide the boss backwards.
+            if (!_isDashing)
+            {
+                FaceTarget(GetToTarget());
+            }
+
             return BossBehaviorStatus.Running;
         }
 
@@ -511,6 +518,7 @@ namespace Muloro.Portfolio
             }
 
             StartAction(AttackPatternRoutine(animationNames));
+            _isAttacking = true;
             return BossBehaviorStatus.Running;
         }
 
@@ -598,7 +606,20 @@ namespace Muloro.Portfolio
                 _currentActionCoroutine = null;
             }
 
+            if (_isAttacking)
+            {
+                EndAttack();
+            }
+
             _isActing = false;
+            _isDashing = false;
+        }
+
+        private void EndAttack()
+        {
+            // Counted from the end of the pattern, finished or interrupted, to leave an opening.
+            _isAttacking = false;
+            _nextAttackTime = Time.time + _attackCooldown;
         }
 
         private IEnumerator DashRoutine(string animationName, bool awayFromTarget)
@@ -629,12 +650,15 @@ namespace Muloro.Portfolio
             Vector3 start = transform.position;
             Vector3 end = start + displacement;
             float elapsed = 0f;
+            _isDashing = true;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
                 transform.position = Vector3.Lerp(start, end, elapsed / duration);
                 yield return null;
             }
+
+            _isDashing = false;
         }
 
         private IEnumerator AttackPatternRoutine(string[] animationNames)
@@ -674,8 +698,7 @@ namespace Muloro.Portfolio
                 }
             }
 
-            // Counted from the end of the pattern so long combos still leave an opening.
-            _nextAttackTime = Time.time + _attackCooldown;
+            EndAttack();
         }
 
         private static bool ShouldApplyAttackDamage(string animationName)
