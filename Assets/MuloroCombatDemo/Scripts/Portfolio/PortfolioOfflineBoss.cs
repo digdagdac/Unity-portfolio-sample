@@ -174,7 +174,7 @@ namespace Muloro.Portfolio
                 return;
             }
 
-            if (!_isActing)
+            if (!_isActing && !IsGroggy())
             {
                 PlayAnimation(HitStateName, force: true);
             }
