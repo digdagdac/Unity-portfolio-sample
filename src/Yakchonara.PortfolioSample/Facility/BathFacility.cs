@@ -47,6 +47,8 @@ public sealed class BathFacility : FacilityBase
         Sessions.CompleteSession(herbId, out _);
     }
 
+    protected override void ClearSessions() => Sessions.Clear();
+
     protected override void OnElementalAssigned(ElementalAgent elemental)
     {
         Temperature.ApplyElemental(elemental.Type);

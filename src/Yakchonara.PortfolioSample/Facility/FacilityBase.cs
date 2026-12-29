@@ -48,15 +48,19 @@ public abstract class FacilityBase
 
     public FacilityAssignmentResult TryAssignNextHerb()
     {
-        if (!Lineup.TryDequeue(out HerbRequest? herb) || herb is null)
+        HerbRequest? herb = Lineup.Next;
+        if (herb is null)
         {
             return Result(false, "No herb is waiting.");
         }
 
-        return TryAssignHerb(herb);
+        return TryAssignHerb(herb, fromLineup: true);
     }
 
-    public FacilityAssignmentResult TryAssignHerb(HerbRequest herb)
+    public FacilityAssignmentResult TryAssignHerb(HerbRequest herb) =>
+        TryAssignHerb(herb, fromLineup: false);
+
+    private FacilityAssignmentResult TryAssignHerb(HerbRequest herb, bool fromLineup)
     {
         if (!RuntimeState.IsOpen)
         {
@@ -66,6 +70,12 @@ public abstract class FacilityBase
         if (!Occupancy.TryAssign(herb))
         {
             return Result(false, $"{FacilityName} has no empty slot for {herb.HerbId}.");
+        }
+
+        // Commit the queue change before any observer sees the new occupancy.
+        if (fromLineup)
+        {
+            Lineup.TryDequeue(out _);
         }
 
         OnHerbAssigned(herb);
@@ -117,6 +127,7 @@ public abstract class FacilityBase
     {
         Occupancy.Clear();
         Lineup.Clear();
+        ClearSessions();
         _assignedElementals.ForEach(elemental => elemental.ReleaseToWorld());
         _assignedElementals.Clear();
         RuntimeState.SetOpen(false);
@@ -146,6 +157,10 @@ public abstract class FacilityBase
     }
 
     protected virtual void OnHerbReleased(string herbId)
+    {
+    }
+
+    protected virtual void ClearSessions()
     {
     }
 

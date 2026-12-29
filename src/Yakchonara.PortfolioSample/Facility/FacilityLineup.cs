@@ -19,6 +19,7 @@ public sealed class FacilityLineup
 
     public int Capacity { get; }
     public int Count => _queue.Count;
+    internal HerbRequest? Next => _queue.Count == 0 ? null : _queue.Peek();
 
     public IReadOnlyCollection<HerbRequest> WaitingHerbs => _queue.ToArray();
 

@@ -19,8 +19,13 @@ public sealed class SaunaFacility : FacilityBase
 
     public void TickHeat(double delta)
     {
-        HeatGauge = Math.Max(0, Math.Min(1, HeatGauge + delta));
+        ApplyHeat(delta);
         PublishStateChanged();
+    }
+
+    private void ApplyHeat(double delta)
+    {
+        HeatGauge = Math.Max(0, Math.Min(1, HeatGauge + delta));
     }
 
     public override FacilityStateSnapshot GetSnapshot()
@@ -44,10 +49,12 @@ public sealed class SaunaFacility : FacilityBase
         _sessions.Remove(herbId);
     }
 
+    protected override void ClearSessions() => _sessions.Clear();
+
     protected override void OnElementalAssigned(ElementalAgent elemental)
     {
         double contribution = elemental.Type == ElementalType.Fire ? 0.20 : 0.05;
-        TickHeat(contribution);
+        ApplyHeat(contribution);
     }
 
     protected override string BuildStatusText()
